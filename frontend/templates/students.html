@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Students{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">RECORDS</span><h1>Students</h1><p class="muted">Manage examination candidates and their subjects or groups.</p></div></div>
+<div class="two-column">
+  <section class="panel">
+    <div class="section-title"><h2>Add a student</h2></div>
+    <form method="post" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Roll number<input name="roll_number" maxlength="80" required></label>
+      <label>Student name<input name="name" maxlength="120" required></label>
+      <label>Subject <span class="muted">(optional)</span><input name="subject" maxlength="120"></label>
+      <label>Class / group <span class="muted">(optional)</span><input name="group_name" maxlength="120"></label>
+      <button class="button button-primary" type="submit">Add student</button>
+    </form>
+  </section>
+  <section class="panel">
+    <div class="section-title"><h2>Import from Excel</h2><span class="badge">.xlsx</span></div>
+    <p class="muted">First row must contain <b>Roll Number</b> and <b>Name</b>. Subject and Group are optional. Imports are atomic: invalid or duplicate rows are rejected.</p>
+    <form method="post" action="{{ url_for('main.import_students') }}" enctype="multipart/form-data" class="stack-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Excel workbook<input type="file" name="file" accept=".xlsx" required></label>
+      <button class="button button-secondary" type="submit">Upload workbook</button>
+    </form>
+  </section>
+</div>
+<section class="panel table-panel">
+  <div class="section-title"><div><h2>Student list</h2><span class="muted">{{ students|length }} records</span></div></div>
+  {% if students %}
+  <div class="table-wrap"><table><thead><tr><th>Roll number</th><th>Name</th><th>Subject</th><th>Class / group</th><th></th></tr></thead><tbody>
+    {% for student in students %}<tr>
+      <td class="mono">{{ student.roll_number }}</td><td>{{ student.name }}</td><td>{{ student.subject or "—" }}</td><td>{{ student.group_name or "—" }}</td>
+      <td><form method="post" action="{{ url_for('main.delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger button-small" type="submit">Delete</button>
+      </form></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state">No student records yet. Add a student or import an Excel workbook.</div>{% endif %}
+</section>
+{% endblock %}

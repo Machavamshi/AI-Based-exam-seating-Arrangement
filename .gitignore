@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+instance/*.db
+instance/*.db-*
+uploads/
+generated_pdfs/

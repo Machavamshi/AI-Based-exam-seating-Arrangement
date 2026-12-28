@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Initial setup{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">WELCOME</span>
+  <h1>Create your administrator account</h1>
+  <p class="muted">This one-time setup creates the account that manages students, rooms, and seating plans.</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username<input name="username" minlength="3" maxlength="80" autocomplete="username" required></label>
+    <label>Password<input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
+    <p class="field-hint">Use at least 10 characters.</p>
+    <button class="button button-primary button-wide" type="submit">Create account</button>
+  </form>
+</section>
+{% endblock %}

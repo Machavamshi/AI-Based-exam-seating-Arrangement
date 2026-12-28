@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<section class="auth-card">
+  <span class="eyebrow">ADMIN ACCESS</span>
+  <h1>Sign in to ExamSeat</h1>
+  <p class="muted">Manage examination rooms and seating allocations.</p>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username<input name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+    <button class="button button-primary button-wide" type="submit">Sign in</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Generate seating{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">ALLOCATION</span><h1>Generate seating</h1><p class="muted">The allocator balances students across halls and avoids adjacent similar roll numbers where possible.</p></div></div>
+<section class="panel form-panel narrow-panel">
+  <div class="section-title"><h2>New examination plan</h2></div>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Examination name<input name="exam_name" maxlength="120" placeholder="Mathematics - Final Examination" required></label>
+    <label>Examination date<input type="date" name="exam_date" value="{{ request.form.get('exam_date', '') or today }}" required></label>
+    <button class="button button-primary" type="submit">Generate arrangement</button>
+  </form>
+</section>
+<section class="panel table-panel">
+  <div class="section-title"><div><h2>Saved plans</h2><span class="muted">{{ runs|length }} plans</span></div></div>
+  {% if runs %}<div class="table-wrap"><table><thead><tr><th>Examination</th><th>Date</th><th>Generated</th><th></th></tr></thead><tbody>
+    {% for run in runs %}<tr><td><strong>{{ run.exam_name }}</strong></td><td>{{ run.exam_date }}</td><td>{{ run.created_at }}</td><td><a class="text-link" href="{{ url_for('main.view_run', run_id=run.id) }}">Open plan →</a></td></tr>{% endfor %}
+  </tbody></table></div>{% else %}<div class="empty-state">Generated seating plans will appear here.</div>{% endif %}
+</section>
+{% endblock %}
