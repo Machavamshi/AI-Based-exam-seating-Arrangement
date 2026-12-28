@@ -1,20 +1,46 @@
 {% extends "base.html" %}
 {% block title %}Generate seating{% endblock %}
+{% block page_class %}seating-page{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/seating.css') }}">{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow">ALLOCATION</span><h1>Generate seating</h1><p class="muted">The allocator balances students across halls and avoids adjacent similar roll numbers where possible.</p></div></div>
-<section class="panel form-panel narrow-panel">
-  <div class="section-title"><h2>New examination plan</h2></div>
-  <form method="post" class="stack-form">
+{% set selected_room = request.form.get('room_id', 'all') %}
+<div class="page-heading">
+  <div><span class="eyebrow">SEATING ALLOCATION</span><h1>Generate seating</h1><p class="muted">Build a room-ready seating chart with balanced allocation and conflict checks.</p></div>
+  <a class="button button-outline" href="{{ url_for('main.plans') }}"><i class="bi bi-clock-history"></i> Saved plans</a>
+</div>
+<div class="seating-intro">
+  <span class="seating-intro-icon"><i class="bi bi-stars"></i></span>
+  <div><strong>Intelligent, constraint-aware allocation</strong><p>Students are distributed across selected halls. The allocator attempts to separate consecutive or similar roll numbers in neighboring seats.</p></div>
+  <a class="text-link" href="{{ url_for('main.analytics') }}">How it works <i class="bi bi-arrow-up-right"></i></a>
+</div>
+<section class="panel generation-panel">
+  <div class="section-title"><div><span class="eyebrow">NEW EXAMINATION</span><h2>Plan your seating arrangement</h2></div><span class="step-badge"><i class="bi bi-1-circle"></i> Setup</span></div>
+  <form method="post" class="generation-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-    <label>Examination name<input name="exam_name" maxlength="120" placeholder="Mathematics - Final Examination" required></label>
-    <label>Examination date<input type="date" name="exam_date" value="{{ request.form.get('exam_date', '') or today }}" required></label>
-    <button class="button button-primary" type="submit">Generate arrangement</button>
+    <div class="form-grid">
+      <label>Examination name <span class="required-mark">*</span>
+        <input name="exam_name" list="examination-options" maxlength="120" value="{{ request.form.get('exam_name', '') }}" placeholder="e.g. Mathematics - Final Examination" required>
+        <datalist id="examination-options">{% for item in exam_names %}<option value="{{ item.exam_name }}">{% endfor %}</datalist>
+      </label>
+      <label>Examination date <span class="required-mark">*</span><input type="date" name="exam_date" value="{{ request.form.get('exam_date', '') or today }}" required></label>
+      <label class="form-grid-wide">Examination hall
+        <select name="room_id" id="room-select" data-grid-fields="custom-grid-fields">
+          <option value="all" {% if selected_room == 'all' %}selected{% endif %}>All configured halls · distribute students</option>
+          {% for room in rooms %}<option value="{{ room.id }}" {% if selected_room == room.id|string %}selected{% endif %}>{{ room.name }} · {{ room.rows }} × {{ room.columns_count }} · {{ room.rows * room.columns_count }} seats</option>{% endfor %}
+        </select>
+        <span class="field-help">Choose one hall to optionally customize its seat grid for this plan. Saved room settings will not change.</span>
+      </label>
+    </div>
+    <div class="custom-grid-fields {% if selected_room == 'all' %}is-disabled{% endif %}" id="custom-grid-fields">
+      <div class="custom-grid-heading"><span class="custom-grid-icon"><i class="bi bi-grid-3x3"></i></span><div><strong>Plan-specific seat grid</strong><small>Optional · Only applies to the selected plan</small></div></div>
+      <label>Rows<input type="number" name="rows" min="1" max="100" value="{{ request.form.get('rows', '') }}" placeholder="Use room default"></label>
+      <span class="grid-times">×</span>
+      <label>Seats per row<input type="number" name="columns_count" min="1" max="100" value="{{ request.form.get('columns_count', '') }}" placeholder="Use room default"></label>
+    </div>
+    {% if not rooms %}
+      <div class="empty-inline"><i class="bi bi-exclamation-circle"></i><span>No examination halls yet. <a href="{{ url_for('main.rooms') }}">Add a room</a> before generating a plan.</span></div>
+    {% endif %}
+    <div class="generation-footer"><span><i class="bi bi-shield-check"></i> Capacity and duplicate-seat checks run before saving.</span><button class="button button-primary button-large" type="submit" {% if not rooms %}disabled{% endif %}><i class="bi bi-stars"></i> Generate seating plan</button></div>
   </form>
-</section>
-<section class="panel table-panel">
-  <div class="section-title"><div><h2>Saved plans</h2><span class="muted">{{ runs|length }} plans</span></div></div>
-  {% if runs %}<div class="table-wrap"><table><thead><tr><th>Examination</th><th>Date</th><th>Generated</th><th></th></tr></thead><tbody>
-    {% for run in runs %}<tr><td><strong>{{ run.exam_name }}</strong></td><td>{{ run.exam_date }}</td><td>{{ run.created_at }}</td><td><a class="text-link" href="{{ url_for('main.view_run', run_id=run.id) }}">Open plan →</a></td></tr>{% endfor %}
-  </tbody></table></div>{% else %}<div class="empty-state">Generated seating plans will appear here.</div>{% endif %}
 </section>
 {% endblock %}

@@ -1,0 +1,18 @@
+.seating-page .seating-chart-wrap { scrollbar-color: #c9c5eb #f1f1f7; scrollbar-width: thin; }
+.seating-page .seat-cell { transition: border-color .15s, box-shadow .15s; }
+.seating-page .seat-conflict { outline: 2px solid rgba(217,95,110,.12); }
+.print-chart-button { cursor: pointer; }
+
+@media print {
+  @page { size: landscape; margin: 12mm; }
+  body, html { background: white !important; }
+  .sidebar, .sidebar-backdrop, .topbar, .app-footer, .flash-stack,
+  .plan-heading .heading-actions, .back-link, .plan-status-row { display: none !important; }
+  .app-main { margin: 0 !important; }
+  .page { max-width: none !important; padding: 0 !important; }
+  .hall-panel { break-inside: avoid; border: 1px solid #bbb !important; box-shadow: none !important; }
+  .seating-chart-wrap { overflow: visible !important; }
+  .seating-grid { min-width: 0 !important; grid-template-columns: 55px repeat(var(--seat-columns), minmax(0, 1fr)) !important; }
+  .seat-cell { min-height: 58px !important; padding: 5px !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .seat-cell strong, .seat-student-name { color: #222 !important; }
+}

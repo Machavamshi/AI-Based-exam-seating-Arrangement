@@ -3,37 +3,101 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a33">
   <title>{% block title %}ExamSeat{% endblock %} · ExamSeat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block page_styles %}{% endblock %}
 </head>
 <body>
   {% if current_admin %}
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('main.dashboard') }}"><span class="brand-mark">E</span> ExamSeat</a>
-    <nav aria-label="Main navigation">
-      <a href="{{ url_for('main.dashboard') }}">Dashboard</a>
-      <a href="{{ url_for('main.students') }}">Students</a>
-      <a href="{{ url_for('main.rooms') }}">Rooms</a>
-      <a href="{{ url_for('main.seating') }}">Seating</a>
-      <a href="{{ url_for('main.reports') }}">Reports</a>
-    </nav>
-    <form method="post" action="{{ url_for('main.logout') }}" class="logout-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <button class="button button-quiet" type="submit">Sign out</button>
-    </form>
-  </header>
-  {% endif %}
-  <main class="{% if current_admin %}page{% else %}auth-page{% endif %}">
+  <div class="app-shell">
+    <button class="sidebar-backdrop" type="button" data-sidebar-close aria-label="Close navigation"></button>
+    <aside class="sidebar" id="app-sidebar">
+      <a class="brand" href="{{ url_for('main.dashboard') }}">
+        <img src="{{ url_for('static', filename='images/logo.svg') }}" width="36" height="36" alt="">
+        <span>Exam<span class="brand-accent">Seat</span></span>
+      </a>
+      <div class="sidebar-section-label">WORKSPACE</div>
+      <nav class="sidebar-nav" aria-label="Main navigation">
+        <a class="sidebar-link {% if request.endpoint == 'main.dashboard' %}active{% endif %}" href="{{ url_for('main.dashboard') }}"><i class="bi bi-grid-1x2"></i><span>Dashboard</span></a>
+        <a class="sidebar-link {% if request.endpoint in ['main.students', 'main.add_student', 'main.edit_student'] %}active{% endif %}" href="{{ url_for('main.students') }}"><i class="bi bi-people"></i><span>Students</span></a>
+        <a class="sidebar-link" href="{{ url_for('main.students') }}#excel-import"><i class="bi bi-file-earmark-arrow-up"></i><span>Import students</span></a>
+        <a class="sidebar-link {% if request.endpoint in ['main.rooms', 'main.edit_room'] %}active{% endif %}" href="{{ url_for('main.rooms') }}"><i class="bi bi-building"></i><span>Examination rooms</span></a>
+        <a class="sidebar-link {% if request.endpoint == 'main.seating' %}active{% endif %}" href="{{ url_for('main.seating') }}"><i class="bi bi-magic"></i><span>Generate seating</span><span class="nav-arrow">↗</span></a>
+        <a class="sidebar-link {% if request.endpoint in ['main.plans', 'main.view_run'] %}active{% endif %}" href="{{ url_for('main.plans') }}"><i class="bi bi-layout-text-window-reverse"></i><span>Seating plans</span></a>
+        <a class="sidebar-link {% if request.endpoint == 'main.analytics' %}active{% endif %}" href="{{ url_for('main.analytics') }}"><i class="bi bi-bar-chart-line"></i><span>Analytics</span></a>
+        <a class="sidebar-link {% if request.endpoint == 'main.reports' %}active{% endif %}" href="{{ url_for('main.reports') }}"><i class="bi bi-file-earmark-bar-graph"></i><span>Reports</span></a>
+      </nav>
+      <div class="sidebar-section-label sidebar-section-lower">PREFERENCES</div>
+      <nav class="sidebar-nav" aria-label="Preferences">
+        <a class="sidebar-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}"><i class="bi bi-gear"></i><span>Settings</span></a>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="profile-card">
+          <span class="profile-avatar">{{ current_admin_name[:1]|upper }}</span>
+          <span class="profile-meta"><strong>{{ current_admin_name }}</strong><small>Administrator</small></span>
+          <form method="post" action="{{ url_for('main.logout') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="icon-button logout-button" aria-label="Sign out" title="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+          </form>
+        </div>
+      </div>
+    </aside>
+    <div class="app-main">
+      <header class="topbar">
+        <button class="icon-button menu-toggle" type="button" data-sidebar-toggle aria-label="Open navigation"><i class="bi bi-list"></i></button>
+        <form class="global-search" method="get" action="{{ url_for('main.students') }}" role="search">
+          <i class="bi bi-search" aria-hidden="true"></i>
+          <input type="search" name="q" placeholder="Search students by name or roll number..." aria-label="Search students">
+          <kbd>Ctrl K</kbd>
+        </form>
+        <div class="topbar-actions">
+          <a class="icon-button notification-button" href="{{ url_for('main.analytics') }}" aria-label="View allocation analytics" title="Allocation analytics"><i class="bi bi-bell"></i></a>
+          <span class="topbar-divider"></span>
+          <span class="topbar-admin">{{ current_admin_name }}</span>
+          <span class="profile-avatar profile-avatar-small">{{ current_admin_name[:1]|upper }}</span>
+        </div>
+      </header>
+      <main class="page {% block page_class %}{% endblock %}" id="main-content">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack" aria-live="polite">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category }}"><i class="bi {% if category == 'success' %}bi-check-circle{% elif category == 'warning' %}bi-exclamation-triangle{% else %}bi-exclamation-circle{% endif %}"></i>{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+      </main>
+      <footer class="app-footer">ExamSeat <span>·</span> Examination management</footer>
+    </div>
+  </div>
+  {% else %}
+  <main class="auth-page">
+    <a class="brand auth-brand" href="{{ url_for('main.login') }}">
+      <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
+      <span>Exam<span class="brand-accent">Seat</span></span>
+    </a>
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% if messages %}
-        <div class="flash-stack" aria-live="polite">
+        <div class="flash-stack auth-flashes" aria-live="polite">
           {% for category, message in messages %}
             <div class="flash flash-{{ category }}">{{ message }}</div>
           {% endfor %}
         </div>
       {% endif %}
     {% endwith %}
-    {% block content %}{% endblock %}
+    {% block auth_content %}{% endblock %}
+    <p class="auth-footer">Secure examination management for your institution</p>
   </main>
+  {% endif %}
+  <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>
+  {% block scripts %}{% endblock %}
 </body>
 </html>

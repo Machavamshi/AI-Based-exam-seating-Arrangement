@@ -15,7 +15,7 @@ from reportlab.platypus import (
 )
 
 
-def create_seating_pdf(exam_name, exam_date, rooms, placements):
+def create_seating_pdf(exam_name, exam_date, rooms, placements, institution_name=""):
     output = BytesIO()
     document = SimpleDocTemplate(
         output,
@@ -32,12 +32,15 @@ def create_seating_pdf(exam_name, exam_date, rooms, placements):
         alignment=TA_CENTER,
         spaceAfter=8,
     )
-    story = [
+    story = []
+    if institution_name:
+        story.append(Paragraph(escape(institution_name), styles["Heading2"]))
+    story.extend([
         Paragraph("Examination Seating Plan", title_style),
         Paragraph(f"<b>Examination:</b> {escape(exam_name)} &nbsp;&nbsp; "
                   f"<b>Date:</b> {escape(exam_date)}", styles["Normal"]),
         Spacer(1, 12),
-    ]
+    ])
 
     placements_by_room = {}
     for placement in placements:

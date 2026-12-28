@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Edit room{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">ROOM CONFIGURATION</span><h1>Edit room</h1><p class="muted">Saved seating plans keep the room name and layout they were generated with.</p></div>
+  <a class="button button-outline" href="{{ url_for('main.rooms') }}"><i class="bi bi-arrow-left"></i> Back to rooms</a>
+</div>
+{% set values = form_data or room %}
+<section class="panel form-panel form-card">
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Room name<input name="name" maxlength="80" value="{{ values.name }}" required></label>
+    <label>Rows<input type="number" name="rows" min="1" max="100" value="{{ values.rows }}" required></label>
+    <label>Seats per row<input type="number" name="columns_count" min="1" max="100" value="{{ values.columns_count }}" required></label>
+    <div class="form-actions"><button class="button button-primary" type="submit">Save room</button><a class="text-link" href="{{ url_for('main.rooms') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

@@ -7,10 +7,10 @@
     <label>Examination plan<select name="run_id" required>
       {% for run in runs %}<option value="{{ run.id }}" {% if run.id == selected_id %}selected{% endif %}>{{ run.exam_name }} · {{ run.exam_date }}</option>{% endfor %}
     </select></label>
-    <button class="button button-secondary" type="submit">View report</button>
+    <button class="button button-outline" type="submit" {% if not runs %}disabled{% endif %}>View report</button>
   </form>
   {% if report_rows %}
-  <div class="table-wrap"><table><thead><tr><th>Roll number</th><th>Student</th><th>Subject</th><th>Room</th><th>Row</th><th>Seat</th></tr></thead><tbody>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Roll number</th><th>Student</th><th>Subject</th><th>Room</th><th>Row</th><th>Seat</th></tr></thead><tbody>
     {% for row in report_rows %}<tr><td class="mono">{{ row.roll_number }}</td><td>{{ row.name }}</td><td>{{ row.subject or "—" }}</td><td>{{ row.room_name }}</td><td>{{ row.row_number }}</td><td>{{ row.seat_number }}</td></tr>{% endfor %}
   </tbody></table></div>
   {% elif runs %}<div class="empty-state">No allocations were found for this plan.</div>

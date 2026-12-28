@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Seating plans{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">EXAMINATION ARCHIVE</span><h1>Seating plans</h1><p class="muted">Browse saved examinations, review seat maps, and download printable PDFs.</p></div>
+  <a class="button button-primary" href="{{ url_for('main.seating') }}"><i class="bi bi-plus-lg"></i> Generate plan</a>
+</div>
+<section class="panel table-panel">
+  <div class="section-title"><div><span class="eyebrow">SAVED ARRANGEMENTS</span><h2>All seating plans</h2><span class="muted">{{ runs|length }} examinations</span></div></div>
+  {% if runs %}
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Examination</th><th>Exam date</th><th>Generated</th><th class="text-end">Actions</th></tr></thead><tbody>
+    {% for run in runs %}<tr>
+      <td><span class="plan-row-icon"><i class="bi bi-calendar2-week"></i></span><strong>{{ run.exam_name }}</strong></td>
+      <td>{{ run.exam_date }}</td><td>{{ run.created_at }}</td>
+      <td class="text-end"><div class="row-actions"><a class="button button-outline button-small" href="{{ url_for('main.view_run', run_id=run.id) }}"><i class="bi bi-eye"></i> View chart</a><a class="icon-button table-action" href="{{ url_for('main.download_pdf', run_id=run.id) }}" aria-label="Download PDF"><i class="bi bi-download"></i></a></div></td>
+    </tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<div class="empty-state"><span class="empty-icon"><i class="bi bi-journal-x"></i></span><strong>No saved plans yet</strong><span>Generate a seating plan to see it in this archive.</span><a class="button button-primary" href="{{ url_for('main.seating') }}">Generate your first plan</a></div>{% endif %}
+</section>
+{% endblock %}

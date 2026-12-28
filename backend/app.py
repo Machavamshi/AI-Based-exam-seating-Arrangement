@@ -20,8 +20,10 @@ def create_app(test_config=None):
     instance_dir.mkdir(parents=True, exist_ok=True)
     app.config.from_mapping(
         SECRET_KEY=os.environ.get("SEATING_SECRET_KEY") or secrets.token_hex(32),
-        DATABASE=str(instance_dir / "seating.db"),
+        DATABASE=os.environ.get("SEATING_DATABASE", str(instance_dir / "seating.db")),
         MAX_CONTENT_LENGTH=5 * 1024 * 1024,
+        LOGIN_RATE_LIMIT=5,
+        LOGIN_RATE_WINDOW=900,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("SEATING_COOKIE_SECURE") == "1",

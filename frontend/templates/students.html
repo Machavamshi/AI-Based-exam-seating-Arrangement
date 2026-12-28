@@ -1,40 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Students{% endblock %}
 {% block content %}
-<div class="page-heading"><div><span class="eyebrow">RECORDS</span><h1>Students</h1><p class="muted">Manage examination candidates and their subjects or groups.</p></div></div>
-<div class="two-column">
-  <section class="panel">
-    <div class="section-title"><h2>Add a student</h2></div>
-    <form method="post" class="stack-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Roll number<input name="roll_number" maxlength="80" required></label>
-      <label>Student name<input name="name" maxlength="120" required></label>
-      <label>Subject <span class="muted">(optional)</span><input name="subject" maxlength="120"></label>
-      <label>Class / group <span class="muted">(optional)</span><input name="group_name" maxlength="120"></label>
-      <button class="button button-primary" type="submit">Add student</button>
-    </form>
-  </section>
-  <section class="panel">
-    <div class="section-title"><h2>Import from Excel</h2><span class="badge">.xlsx</span></div>
-    <p class="muted">First row must contain <b>Roll Number</b> and <b>Name</b>. Subject and Group are optional. Imports are atomic: invalid or duplicate rows are rejected.</p>
-    <form method="post" action="{{ url_for('main.import_students') }}" enctype="multipart/form-data" class="stack-form">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <label>Excel workbook<input type="file" name="file" accept=".xlsx" required></label>
-      <button class="button button-secondary" type="submit">Upload workbook</button>
-    </form>
-  </section>
+<div class="page-heading">
+  <div><span class="eyebrow">DIRECTORY</span><h1>Students</h1><p class="muted">Manage examination candidates, subjects, and class groups.</p></div>
+  <div class="heading-actions"><a class="button button-outline" href="#excel-import"><i class="bi bi-upload"></i> Import students</a><a class="button button-primary" href="{{ url_for('main.add_student') }}"><i class="bi bi-plus-lg"></i> Add student</a></div>
 </div>
 <section class="panel table-panel">
-  <div class="section-title"><div><h2>Student list</h2><span class="muted">{{ students|length }} records</span></div></div>
+  <div class="section-title">
+    <div><h2>Student directory</h2><span class="muted">{{ students|length }}{% if search or subject_filter or group_filter %} matching{% else %} total{% endif %} students</span></div>
+  </div>
+  <form method="get" action="{{ url_for('main.students') }}" class="student-filters">
+    <label class="filter-search"><span class="visually-hidden">Search students</span><i class="bi bi-search"></i><input name="q" value="{{ search }}" maxlength="100" placeholder="Search name or roll number"></label>
+    <label><span class="visually-hidden">Filter by subject</span><select name="subject"><option value="">All subjects</option>{% for item in subjects %}<option value="{{ item.subject }}" {% if item.subject == subject_filter %}selected{% endif %}>{{ item.subject }}</option>{% endfor %}</select></label>
+    <label><span class="visually-hidden">Filter by group</span><select name="group_name"><option value="">All groups</option>{% for item in groups %}<option value="{{ item.group_name }}" {% if item.group_name == group_filter %}selected{% endif %}>{{ item.group_name }}</option>{% endfor %}</select></label>
+    <button class="button button-outline" type="submit">Filter</button>
+    {% if search or subject_filter or group_filter %}<a class="clear-filters" href="{{ url_for('main.students') }}">Clear</a>{% endif %}
+  </form>
   {% if students %}
-  <div class="table-wrap"><table><thead><tr><th>Roll number</th><th>Name</th><th>Subject</th><th>Class / group</th><th></th></tr></thead><tbody>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Student</th><th>Roll number</th><th>Subject</th><th>Group</th><th class="text-end">Actions</th></tr></thead><tbody>
     {% for student in students %}<tr>
-      <td class="mono">{{ student.roll_number }}</td><td>{{ student.name }}</td><td>{{ student.subject or "—" }}</td><td>{{ student.group_name or "—" }}</td>
-      <td><form method="post" action="{{ url_for('main.delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student?')">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="button button-danger button-small" type="submit">Delete</button>
-      </form></td>
+      <td><span class="student-cell-avatar">{{ student.name[:1]|upper }}</span><strong>{{ student.name }}</strong></td>
+      <td class="mono">{{ student.roll_number }}</td><td>{{ student.subject or "—" }}</td><td><span class="group-pill">{{ student.group_name or "—" }}</span></td>
+      <td class="text-end"><div class="row-actions">
+        <a class="icon-button table-action" href="{{ url_for('main.edit_student', student_id=student.id) }}" aria-label="Edit {{ student.name }}" title="Edit student"><i class="bi bi-pencil"></i></a>
+        <form method="post" action="{{ url_for('main.delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student?')">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button table-action delete-action" type="submit" aria-label="Delete {{ student.name }}" title="Delete student"><i class="bi bi-trash3"></i></button>
+        </form>
+      </div></td>
     </tr>{% endfor %}
   </tbody></table></div>
+  {% elif search or subject_filter or group_filter %}<div class="empty-state">No students match those search and filter options.</div>
   {% else %}<div class="empty-state">No student records yet. Add a student or import an Excel workbook.</div>{% endif %}
+</section>
+<section class="panel import-panel" id="excel-import">
+  <div class="import-icon"><i class="bi bi-file-earmark-spreadsheet"></i></div>
+  <div class="import-copy"><h2>Import student list</h2><p>Upload an Excel workbook (.xlsx) to add multiple students at once. The first row needs <b>Roll Number</b> and <b>Name</b>; Subject and Group are optional.</p></div>
+  <form method="post" action="{{ url_for('main.import_students') }}" enctype="multipart/form-data" class="import-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="file-input"><span><i class="bi bi-paperclip"></i> Choose .xlsx file</span><input type="file" name="file" accept=".xlsx" required></label>
+    <button class="button button-primary" type="submit"><i class="bi bi-upload"></i> Upload</button>
+  </form>
 </section>
 {% endblock %}

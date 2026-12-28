@@ -1,32 +1,51 @@
 {% extends "base.html" %}
 {% block title %}{{ run.exam_name }}{% endblock %}
+{% block page_class %}seating-page{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/seating.css') }}">{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <div><span class="eyebrow">SEATING PLAN · {{ run.exam_date }}</span><h1>{{ run.exam_name }}</h1><p class="muted">{{ placements|length }} students allocated across {{ rooms|length }} rooms.</p></div>
-  <a class="button button-primary" href="{{ url_for('main.download_pdf', run_id=run.id) }}">Download PDF</a>
+<div class="page-heading plan-heading">
+  <div><a class="back-link" href="{{ url_for('main.plans') }}"><i class="bi bi-arrow-left"></i> Seating plans</a><span class="eyebrow">SEATING ARRANGEMENT</span><h1>{{ run.exam_name }}</h1><p class="muted"><i class="bi bi-calendar3"></i> {{ run.exam_date }} <span class="dot-separator">·</span> {{ placements|length }} students <span class="dot-separator">·</span> {{ rooms|length }} halls</p></div>
+  <div class="heading-actions"><a class="button button-outline" href="{{ url_for('main.analytics', run_id=run.id) }}"><i class="bi bi-bar-chart-line"></i> Analytics</a><button type="button" class="button button-outline print-chart-button"><i class="bi bi-printer"></i> Print chart</button><a class="button button-primary" href="{{ url_for('main.download_pdf', run_id=run.id) }}"><i class="bi bi-download"></i> Download PDF</a></div>
+</div>
+<div class="plan-status-row">
+  <span class="plan-status"><i class="bi bi-check-circle-fill"></i> Plan generated</span>
+  <span class="status-divider"></span>
+  <span><i class="bi bi-exclamation-triangle"></i> {{ conflict_count }} adjacent roll conflicts</span>
+  <span class="status-spacer"></span>
+  <span class="seat-legend"><i class="legend-dot occupied"></i> Occupied</span>
+  <span class="seat-legend"><i class="legend-dot vacant"></i> Vacant</span>
+  <span class="seat-legend"><i class="legend-dot conflict"></i> Conflict</span>
 </div>
 {% for room in rooms %}
-<section class="panel room-plan">
-  <div class="section-title"><div><span class="eyebrow">EXAMINATION HALL</span><h2>{{ room.name }}</h2></div>
-    <span class="badge">{{ room.rows * room.columns_count }} seats</span>
+{% set stats = room_stats[room.id] %}
+<section class="panel hall-panel">
+  <div class="hall-heading">
+    <div class="hall-heading-main"><span class="hall-icon"><i class="bi bi-building"></i></span><div><span class="eyebrow">EXAMINATION HALL</span><h2>{{ room.name }}</h2><span class="muted">{{ room.rows }} rows <span class="dot-separator">·</span> {{ room.columns_count }} seats per row</span></div></div>
+    <div class="hall-stats"><span><strong>{{ stats.occupied }}</strong> occupied</span><span><strong>{{ stats.vacant }}</strong> vacant</span><span><strong>{{ stats.capacity }}</strong> total seats</span></div>
   </div>
-  <div class="seat-grid" style="--seat-columns: {{ room.columns_count }}">
-    {% for row in range(1, room.rows + 1) %}
-      {% for seat in range(1, room.columns_count + 1) %}
-        {% set found = namespace(student=None) %}
-        {% for placement in placements %}
-          {% if placement.room_id == room.id and placement.row_number == row and placement.seat_number == seat %}
-            {% set found.student = placement %}
-          {% endif %}
+  <div class="seating-chart-wrap">
+    <div class="seating-grid" style="--seat-columns: {{ room.columns_count }}">
+      <div class="grid-corner">ROW</div>
+      {% for seat in range(1, room.columns_count + 1) %}<div class="seat-column-heading">SEAT {{ seat }}</div>{% endfor %}
+      {% for row in range(1, room.rows + 1) %}
+        <div class="row-heading">ROW {{ row }}</div>
+        {% for seat in range(1, room.columns_count + 1) %}
+          {% set student = seat_map.get((room.id, row, seat)) %}
+          {% set is_conflict = (room.id, row, seat) in conflict_seats %}
+          <div class="seat-cell {% if student %}seat-occupied{% else %}seat-vacant{% endif %} {% if is_conflict %}seat-conflict{% endif %}">
+            <span class="seat-number">R{{ row }} · S{{ seat }}</span>
+            {% if student %}<strong>{{ student.roll_number }}</strong><span class="seat-student-name">{{ student.name }}</span>
+              {% if is_conflict %}<span class="conflict-label"><i class="bi bi-exclamation-triangle-fill"></i> Roll conflict</span>{% endif %}
+            {% else %}<span class="vacant-label"><i class="bi bi-dash-circle"></i> Vacant</span>{% endif %}
+          </div>
         {% endfor %}
-        <div class="seat {% if not found.student %}seat-empty{% endif %}">
-          <span class="seat-label">R{{ row }} · S{{ seat }}</span>
-          {% if found.student %}<strong>{{ found.student.roll_number }}</strong><span>{{ found.student.name }}</span>
-          {% else %}<span class="muted">Empty</span>{% endif %}
-        </div>
       {% endfor %}
-    {% endfor %}
+    </div>
   </div>
 </section>
 {% endfor %}
+{% if not rooms %}<section class="panel empty-state"><span class="empty-icon"><i class="bi bi-grid"></i></span><strong>No halls in this plan</strong><span>This saved plan has no seat assignments.</span></section>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/seating.js') }}" defer></script>
 {% endblock %}

@@ -1,0 +1,6 @@
+.dashboard-page .chart-canvas-wrap { height: 250px; }
+.dashboard-page .chart-canvas-wrap canvas { width: 100%; }
+
+@media (max-width: 600px) {
+  .dashboard-page .chart-canvas-wrap { height: 225px; }
+}

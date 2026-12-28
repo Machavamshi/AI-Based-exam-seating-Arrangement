@@ -1,27 +1,86 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
+{% block page_class %}dashboard-page{% endblock %}
+{% block page_styles %}<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">{% endblock %}
 {% block content %}
-<div class="page-heading">
-  <div><span class="eyebrow">OVERVIEW</span><h1>Examination dashboard</h1>
-    <p class="muted">Your student records, room capacity, and latest allocation at a glance.</p></div>
-  <a class="button button-primary" href="{{ url_for('main.seating') }}">Generate seating</a>
+<div class="page-heading dashboard-heading">
+  <div>
+    <span class="eyebrow">OVERVIEW</span>
+    <h1>Good day, {{ current_admin_name }}</h1>
+    <p class="muted">Here’s what’s happening with your examinations today.</p>
+  </div>
+  <a class="button button-primary" href="{{ url_for('main.seating') }}"><i class="bi bi-magic"></i> Generate seating</a>
 </div>
-<section class="stat-grid" aria-label="System totals">
-  <article class="stat-card"><span class="stat-label">Students</span><strong>{{ student_count }}</strong><a href="{{ url_for('main.students') }}">Manage students →</a></article>
-  <article class="stat-card"><span class="stat-label">Examination rooms</span><strong>{{ room_count }}</strong><a href="{{ url_for('main.rooms') }}">Manage rooms →</a></article>
-  <article class="stat-card"><span class="stat-label">Total seat capacity</span><strong>{{ room_capacity }}</strong><span class="stat-foot">Across all configured rooms</span></article>
-  <article class="stat-card"><span class="stat-label">Latest plan allocation</span><strong>{{ allocated_count }}</strong><span class="stat-foot">Students assigned</span></article>
+<section class="stat-grid" aria-label="Examination statistics">
+  <article class="stat-card">
+    <span class="stat-icon stat-icon-indigo"><i class="bi bi-people"></i></span>
+    <span class="stat-label">Total students</span><strong>{{ student_count }}</strong>
+    <a href="{{ url_for('main.students') }}">View student directory <i class="bi bi-arrow-up-right"></i></a>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon stat-icon-blue"><i class="bi bi-building"></i></span>
+    <span class="stat-label">Examination rooms</span><strong>{{ room_count }}</strong>
+    <a href="{{ url_for('main.rooms') }}">Manage rooms <i class="bi bi-arrow-up-right"></i></a>
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon stat-icon-green"><i class="bi bi-person-check"></i></span>
+    <span class="stat-label">Allocated students</span><strong>{{ allocated_count }}</strong>
+    {% if latest_run %}<a href="{{ url_for('main.view_run', run_id=latest_run.id) }}">Latest plan <i class="bi bi-arrow-up-right"></i></a>{% else %}<span class="stat-foot">No seating plan generated</span>{% endif %}
+  </article>
+  <article class="stat-card">
+    <span class="stat-icon stat-icon-amber"><i class="bi bi-grid-3x3"></i></span>
+    <span class="stat-label">Available seats</span><strong>{{ available_seats }}</strong>
+    <span class="stat-foot">{% if latest_run %}In the latest seating plan{% else %}Across configured rooms{% endif %}</span>
+  </article>
 </section>
+
+<div class="dashboard-grid">
+  <section class="panel chart-panel">
+    <div class="section-title">
+      <div><span class="eyebrow">CAPACITY OVERVIEW</span><h2>Room utilization</h2></div>
+      {% if latest_run %}<span class="badge">{{ latest_run.exam_name }}</span>{% endif %}
+    </div>
+    {% if latest_analytics and latest_analytics.rooms %}
+      <div class="chart-canvas-wrap"><canvas id="room-utilization-chart" aria-label="Allocated students and room capacity by hall" role="img"></canvas></div>
+      <script id="room-utilization-data" type="application/json">{{ latest_analytics.rooms|tojson }}</script>
+    {% else %}
+      <div class="chart-empty"><span class="empty-icon"><i class="bi bi-bar-chart"></i></span><strong>No plan data yet</strong><span>Generate a seating plan to see room utilization.</span></div>
+    {% endif %}
+  </section>
+  <section class="panel activity-panel">
+    <div class="section-title"><div><span class="eyebrow">QUICK ACCESS</span><h2>Get things done</h2></div></div>
+    <a class="quick-link" href="{{ url_for('main.students') }}"><span class="quick-icon"><i class="bi bi-person-plus"></i></span><span><strong>Add students</strong><small>Manage candidates and records</small></span><i class="bi bi-arrow-right"></i></a>
+    <a class="quick-link" href="{{ url_for('main.students') }}#excel-import"><span class="quick-icon"><i class="bi bi-file-earmark-spreadsheet"></i></span><span><strong>Import student list</strong><small>Upload an Excel workbook</small></span><i class="bi bi-arrow-right"></i></a>
+    <a class="quick-link" href="{{ url_for('main.rooms') }}"><span class="quick-icon"><i class="bi bi-door-open"></i></span><span><strong>Configure rooms</strong><small>Set hall layout and capacity</small></span><i class="bi bi-arrow-right"></i></a>
+    <a class="quick-link" href="{{ url_for('main.plans') }}"><span class="quick-icon"><i class="bi bi-journal-check"></i></span><span><strong>View seating plans</strong><small>Open a saved examination plan</small></span><i class="bi bi-arrow-right"></i></a>
+  </section>
+</div>
+
 <section class="panel latest-panel">
-  <div class="section-title"><div><span class="eyebrow">LATEST PLAN</span><h2>Seating arrangement</h2></div>
-    {% if latest_run %}<a class="text-link" href="{{ url_for('main.view_run', run_id=latest_run.id) }}">View plan →</a>{% endif %}
+  <div class="section-title">
+    <div><span class="eyebrow">LATEST ACTIVITY</span><h2>Recent seating plan</h2></div>
+    <a class="text-link" href="{{ url_for('main.plans') }}">All plans <i class="bi bi-arrow-right"></i></a>
   </div>
   {% if latest_run %}
-    <p class="plan-name">{{ latest_run.exam_name }}</p>
-    <p class="muted">Exam date {{ latest_run.exam_date }} · Generated {{ latest_run.created_at }}</p>
+    <div class="latest-run">
+      <span class="latest-run-icon"><i class="bi bi-calendar2-check"></i></span>
+      <div class="latest-run-info"><strong>{{ latest_run.exam_name }}</strong><span>{{ latest_run.exam_date }} <span class="dot-separator">·</span> {{ allocated_count }} students placed</span></div>
+      <a class="button button-outline" href="{{ url_for('main.view_run', run_id=latest_run.id) }}">View seating chart <i class="bi bi-arrow-up-right"></i></a>
+    </div>
+    {% if latest_analytics %}
+    <div class="latest-quality">
+      <span><i class="bi bi-shield-check"></i> {{ latest_analytics.roll_conflicts }} adjacent roll conflicts</span>
+      <a href="{{ url_for('main.analytics', run_id=latest_run.id) }}">Review allocation analytics</a>
+    </div>
+    {% endif %}
   {% else %}
-    <p class="muted">No seating plans yet. Add students and rooms, then generate your first arrangement.</p>
-    <a class="button button-secondary" href="{{ url_for('main.seating') }}">Create a plan</a>
+    <div class="empty-state">No seating plans yet. Add students and rooms, then generate your first arrangement.</div>
   {% endif %}
 </section>
+{% endblock %}
+{% block scripts %}
+{% if latest_analytics and latest_analytics.rooms %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}" defer></script>
+{% endif %}
 {% endblock %}

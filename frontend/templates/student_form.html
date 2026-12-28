@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}{% if student %}Edit student{% else %}Add student{% endif %}{% endblock %}
+{% block content %}
+{% set values = form_data or student or {} %}
+<div class="page-heading">
+  <div><span class="eyebrow">STUDENT DIRECTORY</span><h1>{% if student %}Edit student{% else %}Add student{% endif %}</h1><p class="muted">Keep candidate details up to date for reliable examination allocations.</p></div>
+  <a class="button button-outline" href="{{ url_for('main.students') }}"><i class="bi bi-arrow-left"></i> Back to students</a>
+</div>
+<section class="panel form-panel form-card">
+  <div class="section-title"><div><span class="eyebrow">STUDENT DETAILS</span><h2>Candidate information</h2></div></div>
+  {% if student %}<p class="form-note"><i class="bi bi-info-circle"></i> Saved seating plans keep the details recorded when the plan was generated.</p>{% endif %}
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Roll number <span class="required-mark">*</span><input name="roll_number" maxlength="80" value="{{ values.roll_number or '' }}" placeholder="e.g. 10A001" required></label>
+    <label>Student name <span class="required-mark">*</span><input name="name" maxlength="120" value="{{ values.name or '' }}" placeholder="Full name" required></label>
+    <label>Subject<input name="subject" maxlength="120" value="{{ values.subject or '' }}" placeholder="e.g. Mathematics"></label>
+    <label>Group / class<input name="group_name" maxlength="120" value="{{ values.group_name or '' }}" placeholder="e.g. Grade 10-A"></label>
+    <div class="form-actions form-grid-wide"><button class="button button-primary" type="submit"><i class="bi bi-check2"></i> {% if student %}Save changes{% else %}Add student{% endif %}</button><a class="button button-ghost" href="{{ url_for('main.students') }}">Cancel</a></div>
+  </form>
+</section>
+{% endblock %}

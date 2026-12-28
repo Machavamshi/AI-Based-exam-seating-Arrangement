@@ -10,6 +10,15 @@ CREATE TABLE IF NOT EXISTS admins (
     username TEXT NOT NULL UNIQUE,
     password_hash TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS login_attempts (
+    remote_address TEXT PRIMARY KEY,
+    attempts INTEGER NOT NULL,
+    window_start INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS app_settings (
+    setting_key TEXT PRIMARY KEY,
+    setting_value TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS students (
     id INTEGER PRIMARY KEY,
     roll_number TEXT NOT NULL UNIQUE,
@@ -36,10 +45,28 @@ CREATE TABLE IF NOT EXISTS seats (
     room_id INTEGER NOT NULL REFERENCES rooms(id),
     row_number INTEGER NOT NULL,
     seat_number INTEGER NOT NULL,
+    student_roll_number TEXT,
+    student_name TEXT,
+    student_subject TEXT,
+    student_group TEXT,
+    room_name TEXT,
+    room_rows INTEGER,
+    room_columns_count INTEGER,
     UNIQUE (run_id, student_id),
     UNIQUE (run_id, room_id, row_number, seat_number)
 );
 """
+
+
+SEAT_SNAPSHOT_COLUMNS = {
+    "student_roll_number": "TEXT",
+    "student_name": "TEXT",
+    "student_subject": "TEXT",
+    "student_group": "TEXT",
+    "room_name": "TEXT",
+    "room_rows": "INTEGER",
+    "room_columns_count": "INTEGER",
+}
 
 
 def get_db():
@@ -62,5 +89,53 @@ def init_db(app):
     try:
         database.execute("PRAGMA foreign_keys = ON")
         database.executescript(SCHEMA)
+        existing_columns = {
+            row[1]
+            for row in database.execute("PRAGMA table_info(seats)").fetchall()
+        }
+        for column, column_type in SEAT_SNAPSHOT_COLUMNS.items():
+            if column not in existing_columns:
+                database.execute(f"ALTER TABLE seats ADD COLUMN {column} {column_type}")
+        database.execute(
+            """
+            UPDATE seats
+            SET student_roll_number = COALESCE(
+                    student_roll_number,
+                    (SELECT roll_number FROM students WHERE students.id = seats.student_id)
+                ),
+                student_name = COALESCE(
+                    student_name,
+                    (SELECT name FROM students WHERE students.id = seats.student_id)
+                ),
+                student_subject = COALESCE(
+                    student_subject,
+                    (SELECT subject FROM students WHERE students.id = seats.student_id)
+                ),
+                student_group = COALESCE(
+                    student_group,
+                    (SELECT group_name FROM students WHERE students.id = seats.student_id)
+                ),
+                room_name = COALESCE(
+                    room_name,
+                    (SELECT name FROM rooms WHERE rooms.id = seats.room_id)
+                ),
+                room_rows = COALESCE(
+                    room_rows,
+                    (SELECT rows FROM rooms WHERE rooms.id = seats.room_id)
+                ),
+                room_columns_count = COALESCE(
+                    room_columns_count,
+                    (SELECT columns_count FROM rooms WHERE rooms.id = seats.room_id)
+                )
+            WHERE student_roll_number IS NULL
+               OR student_name IS NULL
+               OR student_subject IS NULL
+               OR student_group IS NULL
+               OR room_name IS NULL
+               OR room_rows IS NULL
+               OR room_columns_count IS NULL
+            """
+        )
+        database.commit()
     finally:
         database.close()
