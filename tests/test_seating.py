@@ -2,6 +2,7 @@ import unittest
 
 from backend.services.seating import generate_seats, rolls_conflict
 from backend.services.analytics import analyze_allocation
+from backend.services.room_assignment import build_training_examples, choose_room
 
 
 class SeatingTests(unittest.TestCase):
@@ -34,6 +35,50 @@ class SeatingTests(unittest.TestCase):
         rooms = [{"id": 1, "name": "Hall A", "rows": 1, "columns_count": 2}]
         with self.assertRaisesRegex(ValueError, "capacity is insufficient"):
             generate_seats(students, rooms)
+
+    def test_learned_room_assignment_prefers_lower_fill_for_a_conflict_prone_student(self):
+        rooms = [
+            {"id": 1, "name": "Hall A", "rows": 1, "columns_count": 10},
+            {"id": 2, "name": "Hall B", "rows": 1, "columns_count": 10},
+        ]
+        selected = choose_room(
+            1.0,
+            rooms,
+            {1: 8, 2: 2},
+            {1: 6.0, 2: 0.0},
+            20,
+        )
+
+        self.assertEqual(selected["id"], 2)
+
+    def test_saved_room_assignments_are_converted_to_training_examples(self):
+        history = [
+            {
+                "run_id": 1,
+                "student_id": 10,
+                "student_roll_number": "A101",
+                "student_name": "A",
+                "room_id": 1,
+                "room_name": "Hall A",
+                "room_rows": 1,
+                "room_columns_count": 2,
+            },
+            {
+                "run_id": 1,
+                "student_id": 11,
+                "student_roll_number": "B201",
+                "student_name": "B",
+                "room_id": 2,
+                "room_name": "Hall B",
+                "room_rows": 1,
+                "room_columns_count": 2,
+            },
+        ]
+
+        examples = build_training_examples(history, rolls_conflict)
+
+        self.assertEqual(len(examples), 4)
+        self.assertEqual(sum(label for _, label in examples), 2)
 
     def test_students_receive_a_different_physical_seat_in_the_next_plan(self):
         students = [

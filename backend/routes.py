@@ -591,6 +591,18 @@ def seating():
                 GROUP BY student_id, room_id, row_number, seat_number
                 """
             ).fetchall()
+            room_assignment_history = database.execute(
+                """
+                SELECT s.run_id, s.student_id, s.student_roll_number,
+                       s.student_name, s.room_id,
+                       COALESCE(s.room_name, r.name) AS room_name,
+                       COALESCE(s.room_rows, r.rows) AS room_rows,
+                       COALESCE(s.room_columns_count, r.columns_count) AS room_columns_count
+                FROM seats s
+                LEFT JOIN rooms r ON r.id = s.room_id
+                ORDER BY s.run_id, s.id
+                """
+            ).fetchall()
             seat_history = {}
             for prior_seat in prior_seats:
                 seat_history.setdefault(prior_seat["student_id"], {})[
@@ -601,7 +613,12 @@ def seating():
                     )
                 ] = prior_seat["last_used_run"]
             try:
-                placements = generate_seats(student_rows, plan_rooms, seat_history)
+                placements = generate_seats(
+                    student_rows,
+                    plan_rooms,
+                    seat_history,
+                    room_assignment_history,
+                )
             except ValueError as error:
                 flash(str(error), "error")
             else:

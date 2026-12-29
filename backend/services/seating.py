@@ -2,6 +2,7 @@ import re
 from difflib import SequenceMatcher
 
 from backend.services.optimizer import optimize_room
+from backend.services.room_assignment import build_training_examples, choose_room
 
 
 def _roll_parts(value):
@@ -254,7 +255,12 @@ def _seat_room_with_history(assigned_students, room, seat_history, student_confl
     ]
 
 
-def generate_seats(students, rooms, seat_history=None):
+def generate_seats(
+    students,
+    rooms,
+    seat_history=None,
+    room_assignment_history=None,
+):
     """Return placements while spreading students and minimizing adjacent conflicts."""
     seat_history = seat_history or {}
     capacities = [
@@ -283,7 +289,13 @@ def generate_seats(students, rooms, seat_history=None):
 
     room_students = {room["id"]: [] for room in rooms}
     room_loads = {room["id"]: 0 for room in rooms}
+    room_conflict_loads = {room["id"]: 0 for room in rooms}
     has_seat_history = any(seat_history.get(student["id"]) for student in students)
+    maximum_conflicts = max(len(students) - 1, 1)
+    historical_examples = build_training_examples(
+        room_assignment_history or [],
+        rolls_conflict,
+    )
     ordered_students = sorted(
         students,
         key=lambda student: (
@@ -298,34 +310,34 @@ def generate_seats(students, rooms, seat_history=None):
             if room_loads[room["id"]] < capacity
         ]
         if has_seat_history:
-            room = min(
-                available,
-                key=lambda candidate: (
-                    room_loads[candidate["id"]]
-                    >= candidate["rows"] * candidate["columns_count"]
-                    - sum(
-                        1
-                        for room_id, row, seat in seat_history.get(student["id"], {})
-                        if room_id == candidate["id"]
-                        and row <= candidate["rows"]
-                        and seat <= candidate["columns_count"]
-                    ),
-                    room_loads[candidate["id"]]
-                    / (candidate["rows"] * candidate["columns_count"]),
-                    candidate["name"].casefold(),
-                ),
-            )
-        else:
-            room = min(
-                available,
-                key=lambda candidate: (
-                    room_loads[candidate["id"]]
-                    / (candidate["rows"] * candidate["columns_count"]),
-                    candidate["name"].casefold(),
-                ),
-            )
+            rooms_with_fresh_seats = [
+                room
+                for room in available
+                if room_loads[room["id"]]
+                < room["rows"] * room["columns_count"]
+                - sum(
+                    1
+                    for room_id, row, seat in seat_history.get(student["id"], {})
+                    if room_id == room["id"]
+                    and row <= room["rows"]
+                    and seat <= room["columns_count"]
+                )
+            ]
+            if rooms_with_fresh_seats:
+                available = rooms_with_fresh_seats
+        room = choose_room(
+            student_conflicts[student["id"]] / maximum_conflicts,
+            available,
+            room_loads,
+            room_conflict_loads,
+            sum(capacities),
+            historical_examples,
+        )
         room_students[room["id"]].append(student)
         room_loads[room["id"]] += 1
+        room_conflict_loads[room["id"]] += (
+            student_conflicts[student["id"]] / maximum_conflicts
+        )
 
     placements = []
     room_by_id = {room["id"]: room for room in rooms}
