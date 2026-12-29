@@ -5,16 +5,18 @@ ExamSeat is a Flask and SQLite application for managing examination candidates a
 ## Features
 
 - One-time administrator account setup, password hashing, session sign-in, and CSRF validation.
+- Additional administrator accounts can be created only by signed-in administrators; all accounts currently have full workspace access.
 - Login attempt throttling by client IP (five failed attempts per 15-minute window by default).
-- Manual student entry, roll/name search, editing, and atomic `.xlsx` import.
-- Room management using row and seat-per-row dimensions, including editing.
+- Manual student entry, roll/name search, editing, deletion, and atomic `.xlsx` import; saved plans retain snapshots when a student is deleted.
+- Room management using row and seat-per-row dimensions, including editing and deletion; saved plans retain room snapshots after deletion.
+- Date-based room availability, with full-day booking checks against saved seating plans.
 - Responsive administrator dashboard with live counts, a room-utilization chart, student subject/group filters, and institution settings.
 - Hall-selectable seating generation with optional per-plan row/column overrides, occupied/vacant seat maps, conflict highlighting, saved plans, browser printing, reports, and printable PDF output.
-- Automatic seat allocation that balances room utilization and prioritizes separating consecutive or highly similar roll numbers from orthogonally adjacent seats. Repeating a subject or group beside a student is used as a secondary preference.
-- Saved examination plans, room seating charts, student-wise allocation reports, printable PDF plans, and allocation analytics.
+- Automatic seat allocation that balances room utilization and uses OR-Tools CP-SAT to avoid repeat seats when possible, then minimize orthogonal roll conflicts, diagonal conflicts, and same-subject/group neighbors.
+- Saved examination plans, room seating charts, student-wise allocation reports, printable PDF plans, and analytics for orthogonal and diagonal roll conflicts.
 - Capacity and duplicate-seat validation backed by database constraints.
 
-The allocator is a deterministic, greedy, constraint-aware heuristic. It is not a machine-learning model, generative AI, or a formal optimizer, and it does not guarantee a globally optimal arrangement. Conflict analytics count only left/right/up/down neighbors (not diagonals); subject and group neighbor counts are informative preferences. For later exams, a maximum matching avoids each student's prior physical hall/row/seat positions when possible. If all options are exhausted, the plan reuses that student's least-recently-used seat and displays a warning. The generator reports when total room capacity is insufficient. Saved plans retain student and room details from generation time, so later edits do not rewrite historical reports.
+Room assignment is balanced heuristically across halls; CP-SAT optimizes seat placement independently within each assigned room, so the overall plan is not guaranteed to be globally optimal. The solver has a two-second limit per room. If the model exceeds one million student-seat assignment variables or the solver cannot find a feasible result in time, that room uses the deterministic heuristic and the application reports the fallback. The objective first avoids reusing prior physical seats, then prioritizes orthogonal roll conflicts, diagonal roll conflicts, same-subject neighbors, and same-group neighbors. Later plans warn if a seat must be reused. Room bookings apply to the entire examination date because the application does not track time slots; a room already used by a saved plan cannot be booked again on that date. Machine learning and generative-AI integrations are not included. Saved plans retain student and room details from generation time, so later edits do not rewrite historical reports.
 
 The responsive frontend is served by Flask/Jinja and custom CSS, with Bootstrap 5, Bootstrap Icons, Inter, and Chart.js loaded from public CDNs. The main workflows still work without the dashboard chart; CDN assets require an internet connection.
 

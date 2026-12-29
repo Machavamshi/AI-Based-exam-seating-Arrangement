@@ -1,6 +1,7 @@
 import unittest
 
 from backend.services.seating import generate_seats, rolls_conflict
+from backend.services.analytics import analyze_allocation
 
 
 class SeatingTests(unittest.TestCase):
@@ -132,6 +133,48 @@ class SeatingTests(unittest.TestCase):
             {item["student_id"] for item in placements if item["reused"]},
             {1},
         )
+
+    def test_optimizer_separates_same_subject_and_group_when_possible(self):
+        students = [
+            {"id": 1, "roll_number": "A101", "name": "A", "subject": "Math", "group_name": "Group A"},
+            {"id": 2, "roll_number": "B201", "name": "B", "subject": "Math", "group_name": "Group A"},
+            {"id": 3, "roll_number": "C301", "name": "C", "subject": "Science", "group_name": "Group B"},
+            {"id": 4, "roll_number": "D401", "name": "D", "subject": "History", "group_name": "Group C"},
+        ]
+        rooms = [{"id": 1, "name": "Hall A", "rows": 2, "columns_count": 2}]
+
+        placements = generate_seats(students, rooms)
+        student_by_id = {student["id"]: student for student in students}
+        report = analyze_allocation(
+            rooms,
+            [
+                {**student_by_id[item["student_id"]], **item}
+                for item in placements
+            ],
+        )
+
+        self.assertEqual(report["subject_adjacencies"], 0)
+        self.assertEqual(report["group_adjacencies"], 0)
+
+    def test_optimizer_avoids_orthogonal_roll_conflicts_before_diagonal_ones(self):
+        students = [
+            {"id": 1, "roll_number": "A100", "name": "A", "subject": "", "group_name": ""},
+            {"id": 2, "roll_number": "A101", "name": "B", "subject": "", "group_name": ""},
+        ]
+        rooms = [{"id": 1, "name": "Hall A", "rows": 2, "columns_count": 2}]
+
+        placements = generate_seats(students, rooms)
+        student_by_id = {student["id"]: student for student in students}
+        report = analyze_allocation(
+            rooms,
+            [
+                {**student_by_id[item["student_id"]], **item}
+                for item in placements
+            ],
+        )
+
+        self.assertEqual(report["roll_conflicts"], 0)
+        self.assertEqual(report["diagonal_roll_conflicts"], 1)
 
 
 if __name__ == "__main__":

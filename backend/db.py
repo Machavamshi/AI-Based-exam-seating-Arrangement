@@ -41,8 +41,8 @@ CREATE TABLE IF NOT EXISTS seating_runs (
 CREATE TABLE IF NOT EXISTS seats (
     id INTEGER PRIMARY KEY,
     run_id INTEGER NOT NULL REFERENCES seating_runs(id),
-    student_id INTEGER NOT NULL REFERENCES students(id),
-    room_id INTEGER NOT NULL REFERENCES rooms(id),
+    student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+    room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
     row_number INTEGER NOT NULL,
     seat_number INTEGER NOT NULL,
     student_roll_number TEXT,
@@ -136,6 +136,81 @@ def init_db(app):
                OR room_columns_count IS NULL
             """
         )
+        student_column = next(
+            column
+            for column in database.execute("PRAGMA table_info(seats)").fetchall()
+            if column[1] == "student_id"
+        )
+        student_foreign_key = next(
+            (
+                foreign_key
+                for foreign_key in database.execute(
+                    "PRAGMA foreign_key_list(seats)"
+                ).fetchall()
+                if foreign_key[3] == "student_id"
+            ),
+            None,
+        )
+        room_column = next(
+            column
+            for column in database.execute("PRAGMA table_info(seats)").fetchall()
+            if column[1] == "room_id"
+        )
+        room_foreign_key = next(
+            (
+                foreign_key
+                for foreign_key in database.execute(
+                    "PRAGMA foreign_key_list(seats)"
+                ).fetchall()
+                if foreign_key[3] == "room_id"
+            ),
+            None,
+        )
+        if (
+            student_column[3]
+            or student_foreign_key is None
+            or student_foreign_key[6].upper() != "SET NULL"
+            or room_column[3]
+            or room_foreign_key is None
+            or room_foreign_key[6].upper() != "SET NULL"
+        ):
+            database.execute(
+                """
+                CREATE TABLE seats_new (
+                    id INTEGER PRIMARY KEY,
+                    run_id INTEGER NOT NULL REFERENCES seating_runs(id),
+                    student_id INTEGER REFERENCES students(id) ON DELETE SET NULL,
+                    room_id INTEGER REFERENCES rooms(id) ON DELETE SET NULL,
+                    row_number INTEGER NOT NULL,
+                    seat_number INTEGER NOT NULL,
+                    student_roll_number TEXT,
+                    student_name TEXT,
+                    student_subject TEXT,
+                    student_group TEXT,
+                    room_name TEXT,
+                    room_rows INTEGER,
+                    room_columns_count INTEGER,
+                    UNIQUE (run_id, student_id),
+                    UNIQUE (run_id, room_id, row_number, seat_number)
+                )
+                """
+            )
+            database.execute(
+                """
+                INSERT INTO seats_new (
+                    id, run_id, student_id, room_id, row_number, seat_number,
+                    student_roll_number, student_name, student_subject, student_group,
+                    room_name, room_rows, room_columns_count
+                )
+                SELECT
+                    id, run_id, student_id, room_id, row_number, seat_number,
+                    student_roll_number, student_name, student_subject, student_group,
+                    room_name, room_rows, room_columns_count
+                FROM seats
+                """
+            )
+            database.execute("DROP TABLE seats")
+            database.execute("ALTER TABLE seats_new RENAME TO seats")
         database.commit()
     finally:
         database.close()

@@ -69,7 +69,7 @@
     </div>
     {% if latest_analytics %}
     <div class="latest-quality">
-      <span><i class="bi bi-shield-check"></i> {{ latest_analytics.roll_conflicts }} adjacent roll conflicts</span>
+      <span><i class="bi bi-shield-check"></i> {{ latest_analytics.roll_conflicts }} adjacent · {{ latest_analytics.diagonal_roll_conflicts }} diagonal roll conflicts</span>
       <a href="{{ url_for('main.analytics', run_id=latest_run.id) }}">Review allocation analytics</a>
     </div>
     {% endif %}

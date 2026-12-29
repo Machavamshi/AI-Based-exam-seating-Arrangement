@@ -23,7 +23,7 @@
       <td class="mono">{{ student.roll_number }}</td><td>{{ student.subject or "—" }}</td><td><span class="group-pill">{{ student.group_name or "—" }}</span></td>
       <td class="text-end"><div class="row-actions">
         <a class="icon-button table-action" href="{{ url_for('main.edit_student', student_id=student.id) }}" aria-label="Edit {{ student.name }}" title="Edit student"><i class="bi bi-pencil"></i></a>
-        <form method="post" action="{{ url_for('main.delete_student', student_id=student.id) }}" onsubmit="return confirm('Delete this student?')">
+        <form method="post" action="{{ url_for('main.delete_student', student_id=student.id) }}">
           <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button table-action delete-action" type="submit" aria-label="Delete {{ student.name }}" title="Delete student"><i class="bi bi-trash3"></i></button>
         </form>
       </div></td>

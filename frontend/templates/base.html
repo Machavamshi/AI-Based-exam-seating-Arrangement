@@ -35,7 +35,7 @@
       </nav>
       <div class="sidebar-section-label sidebar-section-lower">PREFERENCES</div>
       <nav class="sidebar-nav" aria-label="Preferences">
-        <a class="sidebar-link {% if request.endpoint == 'main.settings' %}active{% endif %}" href="{{ url_for('main.settings') }}"><i class="bi bi-gear"></i><span>Settings</span></a>
+        <a class="sidebar-link {% if request.endpoint in ['main.settings', 'main.admins'] %}active{% endif %}" href="{{ url_for('main.settings') }}"><i class="bi bi-gear"></i><span>Settings</span></a>
       </nav>
       <div class="sidebar-bottom">
         <div class="profile-card">
@@ -80,21 +80,47 @@
   </div>
   {% else %}
   <main class="auth-page">
-    <a class="brand auth-brand" href="{{ url_for('main.login') }}">
-      <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
-      <span>Exam<span class="brand-accent">Seat</span></span>
-    </a>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="flash-stack auth-flashes" aria-live="polite">
-          {% for category, message in messages %}
-            <div class="flash flash-{{ category }}">{{ message }}</div>
-          {% endfor %}
+    <div class="auth-layout">
+      <section class="auth-showcase" aria-label="ExamSeat overview">
+        <a class="brand auth-brand" href="{{ url_for('main.login') }}">
+          <img src="{{ url_for('static', filename='images/logo.svg') }}" width="38" height="38" alt="">
+          <span>Exam<span class="brand-accent">Seat</span></span>
+        </a>
+        <div class="auth-showcase-copy">
+          <span class="auth-showcase-label"><i class="bi bi-stars"></i> EXAM DAY, ORGANIZED</span>
+          <h1>Every seat.<br>In its right place.</h1>
+          <p>Bring student records, room layouts, and seating plans together in one calm, clear workspace.</p>
         </div>
-      {% endif %}
-    {% endwith %}
-    {% block auth_content %}{% endblock %}
-    <p class="auth-footer">Secure examination management for your institution</p>
+        <div class="auth-seat-preview" aria-hidden="true">
+          <div class="auth-preview-top"><span>SEAT MAP PREVIEW</span><i class="bi bi-grid-3x3-gap-fill"></i></div>
+          <div class="auth-preview-grid">
+            <span class="preview-seat preview-seat-accent">A1</span>
+            <span class="preview-seat">A2</span>
+            <span class="preview-seat preview-seat-muted">A3</span>
+            <span class="preview-seat">A4</span>
+            <span class="preview-seat">B1</span>
+            <span class="preview-seat preview-seat-accent">B2</span>
+            <span class="preview-seat">B3</span>
+            <span class="preview-seat preview-seat-muted">B4</span>
+          </div>
+          <div class="auth-preview-caption"><span><i class="bi bi-check-circle-fill"></i> Clear room-by-room plans</span><span>01 — 08</span></div>
+        </div>
+        <div class="auth-showcase-footer"><i class="bi bi-shield-lock"></i> Your institution’s admin workspace</div>
+      </section>
+      <section class="auth-content" aria-label="Administrator access">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-stack auth-flashes" aria-live="polite">
+              {% for category, message in messages %}
+                <div class="flash flash-{{ category }}">{{ message }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+        {% block auth_content %}{% endblock %}
+        <p class="auth-footer">Examination management, made clearer.</p>
+      </section>
+    </div>
   </main>
   {% endif %}
   <script src="{{ url_for('static', filename='js/main.js') }}" defer></script>

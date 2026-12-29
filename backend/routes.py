@@ -382,14 +382,15 @@ def import_students():
 @bp.route("/students/<int:student_id>/delete", methods=["POST"])
 def delete_student(student_id):
     database = get_db()
-    try:
-        cursor = database.execute("DELETE FROM students WHERE id = ?", (student_id,))
-        if cursor.rowcount == 0:
-            abort(404)
-        database.commit()
-    except sqlite3.IntegrityError:
-        database.rollback()
-        flash("This student is part of a saved seating plan and cannot be deleted.", "error")
+    has_saved_plan = database.execute(
+        "SELECT 1 FROM seats WHERE student_id = ? LIMIT 1", (student_id,)
+    ).fetchone()
+    cursor = database.execute("DELETE FROM students WHERE id = ?", (student_id,))
+    if cursor.rowcount == 0:
+        abort(404)
+    database.commit()
+    if has_saved_plan:
+        flash("Student deleted. Saved seating plans retain the recorded student details.", "success")
     else:
         flash("Student deleted.", "success")
     return redirect(url_for("main.students"))
@@ -398,6 +399,17 @@ def delete_student(student_id):
 @bp.route("/rooms", methods=["GET", "POST"])
 def rooms():
     database = get_db()
+    availability_date = (
+        request.args.get("date")
+        or request.form.get("availability_date")
+        or date.today().isoformat()
+    )
+    try:
+        availability_date = date.fromisoformat(availability_date).isoformat()
+    except ValueError:
+        flash("Choose a valid date to check room availability.", "error")
+        availability_date = date.today().isoformat()
+
     if request.method == "POST":
         name = request.form.get("name", "").strip()
         try:
@@ -416,9 +428,39 @@ def rooms():
             flash("A room with that name already exists.", "error")
         else:
             flash("Room added.", "success")
-            return redirect(url_for("main.rooms"))
+            return redirect(url_for("main.rooms", date=availability_date))
     entries = database.execute("SELECT * FROM rooms ORDER BY name").fetchall()
-    return render_template("rooms.html", rooms=entries)
+    scheduled_rooms = database.execute(
+        """
+        SELECT DISTINCT seats.room_id, seating_runs.id AS run_id,
+                        seating_runs.exam_name, seating_runs.exam_date
+        FROM seats
+        JOIN seating_runs ON seating_runs.id = seats.run_id
+        WHERE seating_runs.exam_date = ?
+        ORDER BY seats.room_id, seating_runs.id
+        """,
+        (availability_date,),
+    ).fetchall()
+    bookings_by_room = {}
+    for booking in scheduled_rooms:
+        bookings_by_room.setdefault(booking["room_id"], []).append(
+            {
+                "run_id": booking["run_id"],
+                "exam_name": booking["exam_name"],
+                "exam_date": booking["exam_date"],
+            }
+        )
+    rooms_with_availability = []
+    for entry in entries:
+        room = dict(entry)
+        room["bookings"] = bookings_by_room.get(room["id"], [])
+        room["is_available"] = not room["bookings"]
+        rooms_with_availability.append(room)
+    return render_template(
+        "rooms.html",
+        rooms=rooms_with_availability,
+        availability_date=availability_date,
+    )
 
 
 @bp.route("/rooms/<int:room_id>/edit", methods=["GET", "POST"])
@@ -456,14 +498,15 @@ def edit_room(room_id):
 @bp.route("/rooms/<int:room_id>/delete", methods=["POST"])
 def delete_room(room_id):
     database = get_db()
-    try:
-        cursor = database.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
-        if cursor.rowcount == 0:
-            abort(404)
-        database.commit()
-    except sqlite3.IntegrityError:
-        database.rollback()
-        flash("This room is part of a saved seating plan and cannot be deleted.", "error")
+    has_saved_plan = database.execute(
+        "SELECT 1 FROM seats WHERE room_id = ? LIMIT 1", (room_id,)
+    ).fetchone()
+    cursor = database.execute("DELETE FROM rooms WHERE id = ?", (room_id,))
+    if cursor.rowcount == 0:
+        abort(404)
+    database.commit()
+    if has_saved_plan:
+        flash("Room deleted. Saved seating plans retain the recorded room details.", "success")
     else:
         flash("Room deleted.", "success")
     return redirect(url_for("main.rooms"))
@@ -477,7 +520,10 @@ def seating():
         exam_date = request.form.get("exam_date", "").strip()
         selected_room_id = request.form.get("room_id", "all").strip()
         try:
-            parsed_date = date.fromisoformat(exam_date)
+            try:
+                parsed_date = date.fromisoformat(exam_date)
+            except ValueError as error:
+                raise ValueError("Enter a valid examination date.") from error
             if not exam_name or len(exam_name) > 120:
                 raise ValueError("Examination name is required and must be at most 120 characters.")
             if selected_room_id == "all":
@@ -512,12 +558,28 @@ def seating():
                     selected_room["rows"] = row_count
                     selected_room["columns_count"] = column_count
                 plan_rooms = [selected_room]
-        except ValueError:
-            flash(
-                "Enter a valid examination name and date, choose a valid hall, "
-                "and provide a complete grid if customizing.",
-                "error",
-            )
+            booked_room_ids = {
+                row["room_id"]
+                for row in database.execute(
+                    """
+                    SELECT DISTINCT seats.room_id
+                    FROM seats
+                    JOIN seating_runs ON seating_runs.id = seats.run_id
+                    WHERE seating_runs.exam_date = ?
+                    """,
+                    (parsed_date.isoformat(),),
+                ).fetchall()
+            }
+            booked_room_names = [
+                room["name"] for room in plan_rooms if room["id"] in booked_room_ids
+            ]
+            if booked_room_names:
+                raise ValueError(
+                    "These rooms are already booked for "
+                    f"{parsed_date.isoformat()}: {', '.join(booked_room_names)}."
+                )
+        except ValueError as error:
+            flash(str(error), "error")
         else:
             student_rows = database.execute(
                 "SELECT id, roll_number, name, subject, group_name FROM students"
@@ -584,12 +646,31 @@ def seating():
                     flash("The seating plan could not be saved. Check the application log.", "error")
                 else:
                     reused_count = sum(item["reused"] for item in placements)
+                    fallback_count = sum(
+                        item["optimization_status"].startswith("HEURISTIC_FALLBACK:")
+                        for item in placements
+                    )
+                    feasible_count = sum(
+                        item["optimization_status"] == "FEASIBLE"
+                        for item in placements
+                    )
+                    warnings = []
                     if reused_count:
-                        flash(
-                            f"Seating plan generated. {reused_count} student(s) reused their "
-                            "least-recently-used seat because no new physical seat was available.",
-                            "warning",
+                        warnings.append(
+                            f"{reused_count} student(s) reused a previously used seat."
                         )
+                    if fallback_count:
+                        warnings.append(
+                            f"The heuristic allocator was used for {fallback_count} "
+                            "student(s) because the optimizer reached its time or model limit."
+                        )
+                    elif feasible_count:
+                        warnings.append(
+                            "A feasible optimized arrangement was found, but optimality "
+                            "was not proven within the time limit."
+                        )
+                    if warnings:
+                        flash("Seating plan generated. " + " ".join(warnings), "warning")
                     else:
                         flash("Seating plan generated. All students received a new physical seat.", "success")
                     return redirect(url_for("main.view_run", run_id=run_id))
@@ -623,30 +704,56 @@ def _run_data(run_id):
     ).fetchone()
     if run is None:
         abort(404)
-    rooms = database.execute(
-        """
-        SELECT room_id AS id, room_name AS name, room_rows AS rows,
-               room_columns_count AS columns_count
-        FROM seats
-        WHERE run_id = ?
-        GROUP BY room_id, room_name, room_rows, room_columns_count
-        ORDER BY room_name
-        """,
-        (run_id,),
-    ).fetchall()
-    placements = database.execute(
-        """
-        SELECT s.room_id, s.row_number, s.seat_number,
-               COALESCE(s.student_roll_number, st.roll_number) AS roll_number,
-               COALESCE(s.student_name, st.name) AS name,
-               COALESCE(s.student_subject, st.subject) AS subject,
-               COALESCE(s.student_group, st.group_name) AS group_name
-        FROM seats s JOIN students st ON st.id = s.student_id
-        WHERE s.run_id = ?
-        ORDER BY s.room_id, s.row_number, s.seat_number
-        """,
-        (run_id,),
-    ).fetchall()
+    rooms = [
+        dict(room)
+        for room in database.execute(
+            """
+            SELECT room_id AS id, room_name AS name, room_rows AS rows,
+                   room_columns_count AS columns_count
+            FROM seats
+            WHERE run_id = ?
+            GROUP BY room_id, room_name, room_rows, room_columns_count
+            ORDER BY room_name
+            """,
+            (run_id,),
+        ).fetchall()
+    ]
+    room_ids_by_snapshot = {}
+    for index, room in enumerate(rooms):
+        if room["id"] is None:
+            room["id"] = -(index + 1)
+        room_ids_by_snapshot[
+            (room["name"], room["rows"], room["columns_count"])
+        ] = room["id"]
+    placements = [
+        dict(placement)
+        for placement in database.execute(
+            """
+            SELECT s.room_id, COALESCE(s.room_name, r.name) AS room_name,
+                   COALESCE(s.room_rows, r.rows) AS room_rows,
+                   COALESCE(s.room_columns_count, r.columns_count) AS room_columns_count,
+                   s.row_number, s.seat_number,
+                   COALESCE(s.student_roll_number, st.roll_number) AS roll_number,
+                   COALESCE(s.student_name, st.name) AS name,
+                   COALESCE(s.student_subject, st.subject) AS subject,
+                   COALESCE(s.student_group, st.group_name) AS group_name
+            FROM seats s
+            LEFT JOIN students st ON st.id = s.student_id
+            LEFT JOIN rooms r ON r.id = s.room_id
+            WHERE s.run_id = ?
+            ORDER BY s.room_id, s.row_number, s.seat_number
+            """,
+            (run_id,),
+        ).fetchall()
+    ]
+    for placement in placements:
+        if placement["room_id"] is None:
+            snapshot = (
+                placement["room_name"],
+                placement["room_rows"],
+                placement["room_columns_count"],
+            )
+            placement["room_id"] = room_ids_by_snapshot[snapshot]
     return run, rooms, placements
 
 
@@ -669,6 +776,14 @@ def view_run(run_id):
     for conflict in allocation["conflict_details"]:
         conflict_seats.add((conflict["room_id"], conflict["first_row"], conflict["first_seat"]))
         conflict_seats.add((conflict["room_id"], conflict["second_row"], conflict["second_seat"]))
+    diagonal_conflict_seats = set()
+    for conflict in allocation["diagonal_conflict_details"]:
+        positions = (
+            (conflict["room_id"], conflict["first_row"], conflict["first_seat"]),
+            (conflict["room_id"], conflict["second_row"], conflict["second_seat"]),
+        )
+        conflict_seats.update(positions)
+        diagonal_conflict_seats.update(positions)
     for room in room_stats.values():
         room["vacant"] = room["capacity"] - room["occupied"]
     return render_template(
@@ -677,7 +792,10 @@ def view_run(run_id):
         rooms=rooms_in_run,
         placements=placements,
         conflict_seats=conflict_seats,
-        conflict_count=allocation["roll_conflicts"],
+        diagonal_conflict_seats=diagonal_conflict_seats,
+        conflict_count=allocation["all_roll_conflicts"],
+        orthogonal_conflict_count=allocation["roll_conflicts"],
+        diagonal_conflict_count=allocation["diagonal_roll_conflicts"],
         seat_map=seat_map,
         room_stats=room_stats,
     )
@@ -755,10 +873,11 @@ def reports():
                    COALESCE(s.student_subject, st.subject) AS subject,
                    COALESCE(s.room_name, r.name) AS room_name,
                    s.row_number, s.seat_number
-            FROM seats s JOIN students st ON st.id = s.student_id
-            JOIN rooms r ON r.id = s.room_id
+            FROM seats s
+            LEFT JOIN students st ON st.id = s.student_id
+            LEFT JOIN rooms r ON r.id = s.room_id
             WHERE s.run_id = ?
-            ORDER BY st.roll_number
+            ORDER BY COALESCE(s.student_roll_number, st.roll_number)
             """,
             (selected_id,),
         ).fetchall()
@@ -796,6 +915,35 @@ def settings():
         "settings.html",
         institution_name=institution_name["setting_value"] if institution_name else "",
     )
+
+
+@bp.route("/admins", methods=["GET", "POST"])
+def admins():
+    database = get_db()
+    if request.method == "POST":
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        if len(username) < 3 or len(username) > 80:
+            flash("Username must be between 3 and 80 characters.", "error")
+        elif len(password) < 10:
+            flash("Choose a password with at least 10 characters.", "error")
+        else:
+            try:
+                database.execute(
+                    "INSERT INTO admins (username, password_hash) VALUES (?, ?)",
+                    (username, generate_password_hash(password)),
+                )
+                database.commit()
+            except sqlite3.IntegrityError:
+                flash("That username is already in use.", "error")
+            else:
+                flash("Administrator account created. They can now sign in.", "success")
+                return redirect(url_for("main.admins"))
+
+    account_rows = database.execute(
+        "SELECT id, username FROM admins ORDER BY username"
+    ).fetchall()
+    return render_template("admins.html", admins=account_rows)
 
 
 @bp.app_context_processor

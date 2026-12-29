@@ -6,6 +6,7 @@
   <div class="section-title"><div><span class="eyebrow">ROOM CONFIGURATION</span><h2 id="add-room">Add a room</h2></div></div>
   <form method="post" class="inline-form">
     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="availability_date" value="{{ availability_date }}">
     <label>Room name<input name="name" maxlength="80" placeholder="Hall A" required></label>
     <label>Rows<input type="number" name="rows" min="1" max="100" required></label>
     <label>Seats per row<input type="number" name="columns_count" min="1" max="100" required></label>
@@ -13,15 +14,34 @@
   </form>
 </section>
 <section class="panel table-panel">
-  <div class="section-title"><div><h2>Configured rooms</h2><span class="muted">{{ rooms|length }} examination halls</span></div></div>
+  <div class="section-title"><div><span class="eyebrow">EXAM DAY SCHEDULE</span><h2>Room availability</h2><span class="muted">Check which of your {{ rooms|length }} rooms are already assigned.</span></div></div>
+  <form method="get" class="inline-form report-filter">
+    <label>Examination date<input type="date" name="date" value="{{ availability_date }}" required></label>
+    <button class="button button-outline" type="submit"><i class="bi bi-calendar-check"></i> Check availability</button>
+  </form>
+  <p class="availability-note"><i class="bi bi-info-circle"></i> A room assigned to a saved plan is treated as booked for the full day; exam time slots are not tracked.</p>
   {% if rooms %}
   <div class="room-card-grid">{% for room in rooms %}
     <article class="room-card">
-      <div class="room-card-top"><span class="room-icon"><i class="bi bi-building"></i></span><div class="room-card-actions"><a class="icon-button table-action" href="{{ url_for('main.edit_room', room_id=room.id) }}" aria-label="Edit {{ room.name }}"><i class="bi bi-pencil"></i></a>
-        <form method="post" action="{{ url_for('main.delete_room', room_id=room.id) }}" onsubmit="return confirm('Delete this room?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button table-action delete-action" type="submit" aria-label="Delete {{ room.name }}"><i class="bi bi-trash3"></i></button></form>
+      <div class="room-card-top"><span class="room-icon"><i class="bi bi-building"></i></span>
+        <span class="room-status {% if room.is_available %}room-status-open{% else %}room-status-booked{% endif %}">
+          <i class="bi {% if room.is_available %}bi-check-circle-fill{% else %}bi-calendar-x-fill{% endif %}"></i>
+          {% if room.is_available %}Available{% else %}Booked{% endif %}
+        </span>
+        <div class="room-card-actions"><a class="icon-button table-action" href="{{ url_for('main.edit_room', room_id=room.id) }}" aria-label="Edit {{ room.name }}"><i class="bi bi-pencil"></i></a>
+        <form method="post" action="{{ url_for('main.delete_room', room_id=room.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="icon-button table-action delete-action" type="submit" aria-label="Delete {{ room.name }}"><i class="bi bi-trash3"></i></button></form>
       </div></div>
       <h3>{{ room.name }}</h3><span class="muted">{{ room.rows }} rows · {{ room.columns_count }} seats per row</span>
       <div class="room-capacity"><span><i class="bi bi-grid"></i> Total capacity</span><strong>{{ room.rows * room.columns_count }} <small>seats</small></strong></div>
+      {% if room.bookings %}
+      <div class="room-bookings">
+        {% for booking in room.bookings %}
+        <a href="{{ url_for('main.view_run', run_id=booking.run_id) }}"><i class="bi bi-journal-check"></i> {{ booking.exam_name }}</a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="room-availability-hint">Free for the selected date</div>
+      {% endif %}
     </article>
   {% endfor %}</div>
   {% else %}<div class="empty-state">No rooms configured. Add a room to start planning.</div>{% endif %}

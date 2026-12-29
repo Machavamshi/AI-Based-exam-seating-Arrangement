@@ -1,6 +1,8 @@
 import re
 from difflib import SequenceMatcher
 
+from backend.services.optimizer import optimize_room
+
 
 def _roll_parts(value):
     match = re.fullmatch(r"(.*?)(\d+)", value.strip())
@@ -329,6 +331,17 @@ def generate_seats(students, rooms, seat_history=None):
     room_by_id = {room["id"]: room for room in rooms}
     for room_id, assigned_students in room_students.items():
         room = room_by_id[room_id]
+        optimized, optimizer_status = optimize_room(
+            assigned_students,
+            room,
+            seat_history,
+            rolls_conflict,
+        )
+        if optimized is not None:
+            placements.extend(optimized)
+            continue
+
+        fallback_start = len(placements)
         if any(seat_history.get(student["id"]) for student in assigned_students):
             placements.extend(
                 _seat_room_with_history(
@@ -338,6 +351,10 @@ def generate_seats(students, rooms, seat_history=None):
                     student_conflicts,
                 )
             )
+            for placement in placements[fallback_start:]:
+                placement["optimization_status"] = (
+                    f"HEURISTIC_FALLBACK:{optimizer_status}"
+                )
             continue
 
         seated = {}
@@ -393,6 +410,9 @@ def generate_seats(students, rooms, seat_history=None):
                     "row_number": row,
                     "seat_number": seat,
                     "reused": False,
+                    "optimization_status": (
+                        f"HEURISTIC_FALLBACK:{optimizer_status}"
+                    ),
                 }
             )
 

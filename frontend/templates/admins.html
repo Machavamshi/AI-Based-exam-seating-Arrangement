@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Administrator accounts{% endblock %}
+{% block content %}
+<div class="page-heading">
+  <div><span class="eyebrow">USER ACCESS</span><h1>Administrator accounts</h1><p class="muted">Create sign-in accounts for additional workspace administrators.</p></div>
+  <a class="button button-outline" href="{{ url_for('main.settings') }}"><i class="bi bi-arrow-left"></i> Back to settings</a>
+</div>
+<div class="form-note admin-access-note"><i class="bi bi-shield-lock"></i><span>Only signed-in administrators can create accounts. Every account currently has full administrator access.</span></div>
+<section class="panel form-panel form-card">
+  <div class="section-title"><div><span class="eyebrow">NEW ACCOUNT</span><h2>Create an administrator</h2></div></div>
+  <form method="post" class="stack-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username<input name="username" minlength="3" maxlength="80" autocomplete="username" value="{{ request.form.get('username', '') }}" required></label>
+    <label>Temporary password<input type="password" name="password" minlength="10" autocomplete="new-password" required></label>
+    <p class="field-help">Choose a unique password of at least 10 characters and share it securely with the new administrator.</p>
+    <div class="form-actions"><button class="button button-primary" type="submit"><i class="bi bi-person-plus"></i> Create account</button></div>
+  </form>
+</section>
+<section class="panel table-panel">
+  <div class="section-title"><div><span class="eyebrow">ACCESS LIST</span><h2>Current administrators</h2><span class="muted">{{ admins|length }} accounts</span></div></div>
+  <div class="table-wrap"><table class="data-table"><thead><tr><th>Username</th><th>Access</th></tr></thead><tbody>
+    {% for admin in admins %}<tr><td><span class="student-cell-avatar">{{ admin.username[:1]|upper }}</span><strong>{{ admin.username }}</strong></td><td><span class="group-pill">Administrator</span></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+{% endblock %}

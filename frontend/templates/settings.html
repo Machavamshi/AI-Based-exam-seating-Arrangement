@@ -12,6 +12,6 @@
   </form>
 </section>
 <section class="panel settings-account">
-  <span class="settings-icon"><i class="bi bi-person-lock"></i></span><div><h2>Administrator account</h2><p>Your account is protected with password hashing, CSRF validation, and sign-in attempt throttling.</p></div><span class="badge badge-green">Protected</span>
+  <span class="settings-icon"><i class="bi bi-people"></i></span><div><h2>Administrator accounts</h2><p>Manage who can sign in to this workspace. New accounts are created by an existing administrator.</p></div><a class="button button-outline" href="{{ url_for('main.admins') }}">Manage accounts <i class="bi bi-arrow-right"></i></a>
 </section>
 {% endblock %}
